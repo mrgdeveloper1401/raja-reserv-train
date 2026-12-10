@@ -1,12 +1,9 @@
-/* app/globals/css */
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: var(--font-dana), ui-sans-serif, system-ui, sans-serif;
-
-  /* رنگ‌های تیره (پیش‌فرض) */
   --color-bg-primary: #0f0d0a;
   --color-bg-secondary: #161210;
   --color-bg-elevated: #1a1513;
@@ -23,8 +20,6 @@
   --color-brand-500: #f59e0b;
   --color-brand-600: #ea580c;
 }
-
-/* تم روشن */
 html.light {
   --color-bg-primary: #fdfcfb;
   --color-bg-secondary: #ffffff;
@@ -62,8 +57,6 @@ html.light {
   50% { transform: translateX(200%); }
   100% { transform: translateX(-100%); }
 }
-
-/* اسکرول‌بار سفارشی */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
