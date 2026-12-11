@@ -168,7 +168,10 @@ export function OrdersDataTable({
     }
     setDeletingId(orderId);
     try {
+      console.log(orderId);
+
       const res = await deleteOrder(orderId, token);
+
       if (!res.ok) {
         throw new Error("خطا در حذف سفارش");
       }
