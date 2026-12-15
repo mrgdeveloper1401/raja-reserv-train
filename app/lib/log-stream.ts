@@ -1,3 +1,5 @@
+// app/lib/log-stream.ts
+
 export interface LogEvent {
     log?: string;
     done?: boolean;
