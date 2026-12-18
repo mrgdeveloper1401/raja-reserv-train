@@ -222,7 +222,6 @@ export function OrderEditModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <Card className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-        {/* هدر ثابت */}
         <div className="flex items-center justify-between border-b border-amber-500/10 px-6 py-4 shrink-0">
           <h2 className="text-lg font-bold text-amber-50">
             ویرایش سفارش #{order.id}
@@ -237,7 +236,6 @@ export function OrderEditModal({
           </button>
         </div>
 
-        {/* بدنه اسکرول‌شونده */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
           <form
             id="order-edit-form"
@@ -589,7 +587,6 @@ export function OrderEditModal({
           </form>
         </div>
 
-        {/* فوتر ثابت */}
         <div className="flex justify-end gap-2 border-t border-amber-500/10 px-6 py-4 shrink-0">
           <Button type="button" variant="outline" onClick={onClose}>
             انصراف

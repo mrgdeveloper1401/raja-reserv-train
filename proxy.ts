@@ -22,7 +22,11 @@ export async function proxy(request: NextRequest) {
       signal: AbortSignal.timeout(15000),
     });
     if (!result.ok) {
-      return login();
+      if ([400, 401, 403].includes(result.status)) return login();
+      return NextResponse.json(
+        { detail: "سرویس ورود موقتاً در دسترس نیست. دوباره تلاش کنید." },
+        { status: 503 },
+      );
     }
     const data = await result.json();
     const expires = new Date(data.access_token_expire_datetime);

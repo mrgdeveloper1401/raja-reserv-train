@@ -46,7 +46,7 @@ export interface TimeRange {
     from: number;
     to: number;
 }
-export type ReservationStatus = "pending" | "monitoring" | "waiting_start" | "redirect_gateway" | "success" | "captcha" | "match_train" | "failed";
+export type ReservationStatus = "pending" | "monitoring" | "waiting_start" | "redirect_gateway" | "success" | "captcha" | "match_train" | "review" | "failed";
 export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
     pending: "انتظار",
     monitoring: "در حال رصد",
@@ -55,11 +55,13 @@ export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
     success: "موفق",
     failed: "ناموفق",
     captcha: "کپچا",
-    match_train: "قطار یافت شده"
+    review: "نیاز به بررسی رزرو",
+    match_train: "قطار یافت شد، در انتظار تأیید"
 };
 export const RESERVATION_STATUS_COLOR: Record<ReservationStatus, string> = {
     pending: "text-amber-300 bg-amber-500/10 border-amber-500/30",
     monitoring: "text-blue-300 bg-blue-500/10 border-blue-500/30",
+    review: "text-orange-200 bg-orange-500/10 border-orange-500/30",
     match_train: "text-blue-300 bg-blue-500/10 border-blue-500/30",
     waiting_start: "text-violet-300 bg-violet-500/10 border-violet-500/30",
     redirect_gateway: "text-cyan-300 bg-cyan-500/10 border-cyan-500/30",
@@ -245,7 +247,7 @@ export interface EditOrderType {
     adult_number: number;
     baby_number: number;
     passengers: Passenger[];
-    status: "waiting_start" | "pending" | "monitoring" | "redirect_gateway" | "failed" | "captcha";
+    status: ReservationStatus;
 }
 export type Gender = "male" | "female";
 export interface DemoPassenger {

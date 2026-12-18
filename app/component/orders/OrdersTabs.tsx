@@ -15,10 +15,11 @@ export function OrdersTabs({ currentTab }: Props) {
     const tabs = [
         { key: "all", label: `همه` },
         { key: "active", label: "فعال" },
-        { key: "success", label: "هدایت به دگاه پرداخت" },
+        { key: "review", label: "نیاز به بررسی" },
+        { key: "success", label: "هدایت به درگاه پرداخت" },
         { key: "failed", label: "ناموفق" },
     ];
-    return (<div className="flex gap-2">
+    return (<div className="flex flex-wrap gap-2">
       {tabs.map((t) => (<button key={t.key} onClick={() => handleTab(t.key)} className={`px-4 py-2 text-sm rounded-lg ${currentTab === t.key
                 ? "bg-amber-500/20 text-amber-300"
                 : "text-amber-100/60 hover:bg-amber-500/10"}`}>

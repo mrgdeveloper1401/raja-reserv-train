@@ -1,7 +1,6 @@
-// app/lib/log-stream.ts
-
 export interface LogEvent {
     log?: string;
+    timing?: string;
     done?: boolean;
 }
 export async function readLogStream(body: ReadableStream<Uint8Array>, onEvent: (event: LogEvent) => void) {

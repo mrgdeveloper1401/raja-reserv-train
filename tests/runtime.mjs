@@ -124,3 +124,51 @@ test('login invalid token expiry does not set cookies', async () => {
         global.fetch = previous;
     }
 });
+
+test('timings export excludes raw session data and unknown fields', () => {
+    const { parseTiming, exportTimings } = load("app/lib/timings.ts");
+    for (const bad of ["stage=password elapsed_ms=2", "stage=filter_ms elapsed_ms=1.0 secret", "stage=constructor elapsed_ms=1.0", "stage=filter_ms elapsed_ms=NaN"]) {
+        assert.equal(parseTiming(bad), null);
+    }
+    const row = parseTiming("stage=capacity_rejected_ms elapsed_ms=270.5");
+    assert.deepEqual(JSON.parse(exportTimings([{ ...row, token: "private" }])), {
+        version: 1, timings: [{ stage: "capacity_rejected_ms", elapsed_ms: 270.5 }]
+    });
+});
+
+test('orders requiring verification cannot be removed in the panel', () => {
+    const { canDelete } = load("app/lib/timings.ts");
+    for (const status of ["review", "match_train", "captcha", "redirect_gateway", "unknown"]) {
+        assert.equal(canDelete(status), false);
+    }
+    assert.equal(canDelete("waiting_start"), true);
+    assert.equal(canDelete("monitoring"), true);
+});
+
+test('timings stay isolated from free text and partial events', async () => {
+    const { readLogStream } = load("app/lib/log-stream.ts");
+    const { parseTiming, exportTimings } = load("app/lib/timings.ts");
+    const input = new TextEncoder().encode([
+        'data: {"log":"رمز آزمایشی"}',
+        'data: {"timing":"stage=search_gate_ms elapsed_ms=21.4","extra":"private"}',
+        'data: {"timing":"stage=lock_response_ms elapsed_ms=327.1"}',
+        'data: {"done":true}',
+        'data: {"timing":"stage=filter_ms elapsed_ms=3"}',
+    ].join("\r\n\r\n") + "\r\n\r\n");
+    const stream = new ReadableStream({
+        start(controller) {
+            for (let i=0; i<input.length; i+=3) controller.enqueue(input.slice(i,i+3));
+            controller.close();
+        }
+    });
+    const rows = [];
+    await readLogStream(stream, event => {
+        if (event.timing) rows.push(parseTiming(event.timing));
+    });
+    assert.deepEqual(JSON.parse(exportTimings([...rows, { stage:"secret", elapsed_ms:3 }])), {
+        version: 1, timings: [
+            { stage: "search_gate_ms", elapsed_ms: 21.4 },
+            { stage: "lock_response_ms", elapsed_ms: 327.1 }
+        ]
+    });
+});

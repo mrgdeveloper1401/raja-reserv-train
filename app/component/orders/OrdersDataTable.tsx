@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Card } from "../../component/ui/Card";
+import { canDelete } from "@/app/lib/timings";
 import { StatusBadge } from "../../component/ui/StatusBadge";
 import { Button } from "../../component/ui/Button";
 import type { RajaAccountOption, Reservation } from "../../types/index.type";
@@ -168,8 +169,6 @@ export function OrdersDataTable({
     }
     setDeletingId(orderId);
     try {
-      console.log(orderId);
-
       const res = await deleteOrder(orderId, token);
 
       if (!res.ok) {
@@ -246,12 +245,18 @@ export function OrdersDataTable({
                   </td>
                   <td className="px-4 py-4">
                     <StatusBadge status={r.status} />
+                    {r.status === "review" && (
+                      <p className="mt-1 max-w-56 whitespace-normal text-xs text-orange-200">
+                        قبل از شروع مجدد، وضعیت بلیت را در رجا بررسی کنید.
+                      </p>
+                    )}
                   </td>
                   <td className="px-4 py-4">
                     <button
                       onClick={() => handleDelete(r.id)}
+                      disabled={deletingId !== null || isPending || !canDelete(r.status)}
                       className="flex items-center gap-1 text-xs text-rose-500 hover:text-rose-400 disabled:opacity-50 transition"
-                      title="حذف سفارش"
+                      title={canDelete(r.status) ? "حذف سفارش" : "ابتدا وضعیت رزرو را بررسی کنید"}
                     >
                       {deletingId === r.id ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -270,9 +275,9 @@ export function OrdersDataTable({
                       }
                       className="text-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
                       title={
-                        currentTab === "active"
+                        r.status === "waiting_start"
                           ? "ویرایش سفارش"
-                          : "ویرایش فقط در تب فعال امکان‌پذیر است"
+                          : "ویرایش فقط پیش از شروع امکان‌پذیر است"
                       }
                       aria-label="ویرایش سفارش"
                     >
@@ -291,13 +296,7 @@ export function OrdersDataTable({
                         isStartingAll ||
                         startingId !== null ||
                         isPending ||
-                        r.status === "match_train" ||
-                        r.status === "pending" ||
-                        r.status === "monitoring" ||
-                        r.status === "captcha" ||
-                        r.status === "redirect_gateway" ||
-                        r.status === "failed" ||
-                        r.status === "success"
+                        r.status !== "waiting_start"
                       }
                       className="flex items-center gap-1 text-xs text-emerald-500 hover:text-emerald-400 disabled:opacity-50 transition"
                       title="شروع ربات"
@@ -405,9 +404,13 @@ export function OrdersDataTable({
 
       {selectedReservation && (
         <ReservationLogsModal
+          key={selectedReservation}
           reservationId={selectedReservation}
           token={token}
-          onClose={() => setSelectedReservation(null)}
+          onClose={() => {
+            setSelectedReservation(null);
+            startTransition(() => router.refresh());
+          }}
         />
       )}
 
