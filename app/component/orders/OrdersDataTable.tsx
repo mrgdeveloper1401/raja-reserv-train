@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Card } from "../../component/ui/Card";
 import { canDelete } from "@/app/lib/timings";
+import { batchOrders, canStart } from "@/app/lib/order-actions";
 import { StatusBadge } from "../../component/ui/StatusBadge";
 import { Button } from "../../component/ui/Button";
 import type { RajaAccountOption, Reservation } from "../../types/index.type";
@@ -67,20 +68,14 @@ export function OrdersDataTable({
   const [rajaAccountsList, setRajaAccountsList] = useState<RajaAccountOption[]>(
     [],
   );
-  const busy = isStartingAll || startingId !== null || deletingId !== null || isPending;
+  const busy = isStartingAll || startingId !== null || deletingId !== null ||
+    isFetchingOrder !== null || editingOrder !== null || isPending;
+  const toStart = batchOrders(reservations);
   const handleStartAll = async () => {
-    if (actionLock.current || isPending) return;
-    const eligibleReservations = reservations.filter(
-      (r) => r.status === "waiting_start",
-    );
-    if (eligibleReservations.length === 0) {
-      alert("هیچ سفارشی با وضعیت «آماده شروع» برای اجرا وجود ندارد.");
-      return;
-    }
-    const toStart = eligibleReservations.slice(0, 4);
+    if (actionLock.current || busy || !toStart.length) return;
     if (
       !window.confirm(
-        `آیا از شروع ربات برای ${toStart.length} سفارش اول مطمئن هستید؟ (حداکثر ۴ سفارش)`,
+        `سفارش‌های ${toStart.map((row) => row.id).join("، ")} از این صفحه شروع شوند؟ برای هر حساب یک سفارش انتخاب شده است.`,
       )
     ) {
       return;
@@ -107,9 +102,11 @@ export function OrdersDataTable({
       setIsStartingAll(false);
     }
   };
-  const handleStartRobot = async (orderId: number) => {
-    if (actionLock.current || isPending) return;
-    if (!window.confirm("آیا از شروع ربات برای این سفارش مطمئن هستید؟")) {
+  const handleStartRobot = async ({ id: orderId, status }: Reservation) => {
+    if (actionLock.current || busy || !canStart(status)) return;
+    if (!window.confirm(status === "failed"
+      ? "وضعیت قبلی را در رجا بررسی کرده‌اید و از نبود رزرو فعال مطمئن هستید؟ سفارش دوباره شروع شود؟"
+      : "آیا از شروع ربات برای این سفارش مطمئن هستید؟")) {
       return;
     }
     actionLock.current = true;
@@ -130,6 +127,8 @@ export function OrdersDataTable({
     }
   };
   const handleEditClick = async (orderId: number) => {
+    if (actionLock.current || busy) return;
+    actionLock.current = true;
     setIsFetchingOrder(orderId);
     try {
       const [fullOrderData, accounts] = await Promise.all([
@@ -142,6 +141,7 @@ export function OrdersDataTable({
       console.error(error);
       alert("خطا در دریافت اطلاعات سفارش یا اکانت‌ها");
     } finally {
+      actionLock.current = false;
       setIsFetchingOrder(null);
     }
   };
@@ -155,7 +155,7 @@ export function OrdersDataTable({
     return `?${params.toString()}`;
   };
   const handleDelete = async (orderId: number) => {
-    if (actionLock.current || isPending) return;
+    if (actionLock.current || busy) return;
     if (
       !window.confirm(
         "آیا از حذف این سفارش مطمئن هستید؟ این عمل قابل بازگشت نیست.",
@@ -191,7 +191,7 @@ export function OrdersDataTable({
       <div className="mb-4 flex items-center gap-2">
         <button
           onClick={handleStartAll}
-          disabled={busy || !reservations.some((r) => r.status === "waiting_start")}
+          disabled={busy || !toStart.length}
           className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed border border-emerald-500/20"
         >
           {isStartingAll ? (
@@ -199,7 +199,7 @@ export function OrdersDataTable({
           ) : (
             <Play className="h-4 w-4" />
           )}
-          {isStartingAll ? "در حال شروع..." : "شروع همه (حداکثر ۴)"}
+          {isStartingAll ? "در حال شروع..." : "شروع گروهی (حداکثر ۴ حساب)"}
         </button>
       </div>
       <Card padded={false} className="overflow-hidden">
@@ -273,7 +273,7 @@ export function OrdersDataTable({
                       type="button"
                       onClick={() => handleEditClick(r.id)}
                       disabled={
-                        busy || isFetchingOrder !== null || r.status !== "waiting_start"
+                        busy || r.status !== "waiting_start"
                       }
                       className="text-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
                       title={
@@ -293,9 +293,9 @@ export function OrdersDataTable({
 
                   <td className="px-4 py-4">
                     <button
-                      onClick={() => handleStartRobot(r.id)}
+                      onClick={() => handleStartRobot(r)}
                       disabled={
-                        busy || r.status !== "waiting_start"
+                        busy || !canStart(r.status)
                       }
                       className="flex items-center gap-1 text-xs text-emerald-500 hover:text-emerald-400 disabled:opacity-50 transition"
                       title="شروع ربات"
@@ -305,7 +305,7 @@ export function OrdersDataTable({
                       ) : (
                         <Play className="h-4 w-4" />
                       )}
-                      شروع
+                      {r.status === "failed" ? "شروع مجدد" : "شروع"}
                     </button>
                   </td>
 

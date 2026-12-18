@@ -136,6 +136,26 @@ test('timings export excludes raw session data and unknown fields', () => {
     });
 });
 
+test('empty result and its delay remain distinct in exported reports', () => {
+    const { parseTiming, exportTimings } = load("app/lib/timings.ts");
+    const rows = ["search_empty", "search_empty_ms"].map(stage => ({stage, elapsed_ms: 10.1}));
+    const parsed = rows.map(row => parseTiming(`stage=${row.stage} elapsed_ms=10.1`));
+    assert.deepEqual(JSON.parse(exportTimings(parsed)).timings, rows);
+});
+
+test('batch uses up to four distinct idle accounts and never retries failed orders', () => {
+    const { batchOrders, canStart } = load("app/lib/order-actions.ts");
+    const row = (raja_account_id, status = "waiting_start") => ({raja_account_id, status});
+    const rows = [row(1), row(2), row(2), row(3), row(4, "failed"), row(null), row(5),
+        row(1, "monitoring"), row(3, "review"), row(6), row(7), row(8)];
+    assert.deepEqual(batchOrders(rows).map(r => r.raja_account_id), [2, 5, 6, 7]);
+    for (const status of ["pending", "monitoring", "captcha", "match_train", "review", "redirect_gateway", "unknown"]) {
+        assert.equal(canStart(status), false);
+    }
+    assert.equal(canStart("failed"), true);
+    assert.equal(canStart("waiting_start"), true);
+});
+
 test('orders requiring verification cannot be removed in the panel', () => {
     const { canDelete } = load("app/lib/timings.ts");
     for (const status of ["review", "match_train", "captcha", "redirect_gateway", "unknown"]) {

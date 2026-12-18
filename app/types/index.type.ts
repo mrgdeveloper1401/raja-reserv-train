@@ -72,6 +72,7 @@ export const RESERVATION_STATUS_COLOR: Record<ReservationStatus, string> = {
 export interface Reservation {
     id: number;
     order_id: number;
+    raja_account_id?: number | null;
     train_number: string[];
     coupe_type: string;
     origin: string;
