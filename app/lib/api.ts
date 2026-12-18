@@ -36,12 +36,17 @@ export const getDashboardStatus = (token: string) =>
   fetchWithAuth<DashboardStatus>("/admin/status", token);
 export const getFiveLastReservations = (token: string) =>
   fetchWithAuth<Reservation[]>("/admin/five_reservation", token);
-export const getOrders = async (token: string, params: OrdersQuery) => {
+export function orderSearchParams(params: OrdersQuery) {
   const searchParams = new URLSearchParams();
   if (params.tab) searchParams.set("tab", params.tab);
   if (params.search) searchParams.set("search", params.search);
   if (params.date) searchParams.set("date", params.date);
   if (params.page) searchParams.set("page", params.page.toString());
+  return searchParams;
+}
+
+export const getOrders = async (token: string, params: OrdersQuery) => {
+  const searchParams = orderSearchParams(params);
   const res = await apiFetch(
     `${baseUrl}/admin/orders?${searchParams.toString()}`,
     {

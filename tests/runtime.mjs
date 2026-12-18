@@ -18,12 +18,12 @@ function load(file, config = {}) {
 }
 const { readLogStream } = load('app/lib/log-stream.ts');
 test('SSE handles split Persian UTF-8 bytes and multiple frames', async () => {
-    const input = new TextEncoder().encode('data: {"log":"سلام"}\r\n\r\ndata: {"log":"مرحله دوم"}\n\n');
+    const input = new TextEncoder().encode('data: {"log":"سلام"}\r\n\r\ndata: {"log":"مرحله دوم","done":true}\n\n');
     const stream = new ReadableStream({ start(c) { for (const byte of input)
             c.enqueue(new Uint8Array([byte])); c.close(); } });
     const events = [];
     await readLogStream(stream, (e) => events.push(e));
-    assert.deepEqual(events, [{ log: 'سلام' }, { log: 'مرحله دوم' }]);
+    assert.deepEqual(events, [{ log: 'سلام' }, { log: 'مرحله دوم', done: true }]);
 });
 test('SSE preserves repeated log messages and cancels terminal stream', async () => {
     let cancelled = false;
@@ -171,4 +171,35 @@ test('timings stay isolated from free text and partial events', async () => {
             { stage: "lock_response_ms", elapsed_ms: 327.1 }
         ]
     });
+});
+
+test('SSE does not forward unexpected objects to the log view', async () => {
+    const input = new TextEncoder().encode('data: {"log":{"text":"unexpected"}}\n\n');
+    const stream = new ReadableStream({ start(c) { c.enqueue(input); c.close(); } });
+    const output = [];
+    await assert.rejects(readLogStream(stream, e => output.push(e)), /نامعتبر/);
+    assert.deepEqual(output, []);
+});
+
+test('SSE reports a dropped stream even at a frame boundary', async () => {
+    const input = new TextEncoder().encode('data: {"log":"started"}\n\n');
+    const stream = new ReadableStream({ start(c) { c.enqueue(input); c.close(); } });
+    await assert.rejects(readLogStream(stream, () => undefined), /قطع/);
+});
+
+test("order pagination preserves every tab, search and date", () => {
+    const { orderSearchParams } = load("app/lib/api.ts");
+    for (const tab of ["all", "active", "review", "success", "failed"]) {
+        const query = orderSearchParams({ tab, page: 2, search: "test & ۱", date: "2026-12-25" });
+        assert.deepEqual(Object.fromEntries(new URLSearchParams(query.toString())), {
+            tab, page: "2", search: "test & ۱", date: "2026-12-25",
+        });
+    }
+});
+
+test("SSE rejects an oversized complete frame and releases the reader", async () => {
+    const frame = "data: " + JSON.stringify({ log: "x".repeat(1_000_001), done: true }) + "\n\n";
+    const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(frame)); c.close(); } });
+    await assert.rejects(readLogStream(stream, () => undefined), /نامعتبر/);
+    assert.equal(stream.locked, false);
 });

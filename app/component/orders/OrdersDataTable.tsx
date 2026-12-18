@@ -13,6 +13,7 @@ import {
   deleteOrder,
   getOrderDetail,
   getRajaAccountOptions,
+  orderSearchParams,
   startRobot,
 } from "@/app/lib/api";
 import { OrderEditModal } from "./OrderEditModal";
@@ -49,7 +50,7 @@ export function OrdersDataTable({
   token,
   stations,
 }: Props) {
-  const startLock = useRef(false);
+  const actionLock = useRef(false);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const [selectedReservation, setSelectedReservation] = useState<number | null>(
     null,
@@ -66,8 +67,9 @@ export function OrdersDataTable({
   const [rajaAccountsList, setRajaAccountsList] = useState<RajaAccountOption[]>(
     [],
   );
+  const busy = isStartingAll || startingId !== null || deletingId !== null || isPending;
   const handleStartAll = async () => {
-    if (startLock.current) return;
+    if (actionLock.current || isPending) return;
     const eligibleReservations = reservations.filter(
       (r) => r.status === "waiting_start",
     );
@@ -83,7 +85,7 @@ export function OrdersDataTable({
     ) {
       return;
     }
-    startLock.current = true;
+    actionLock.current = true;
     setIsStartingAll(true);
     try {
       const results = await Promise.allSettled(
@@ -98,23 +100,19 @@ export function OrdersDataTable({
     } catch (error) {
       console.error(error);
       alert(
-        (error instanceof Error
-          ? error instanceof Error
-            ? error.message
-            : "خطای ارتباط با سرور"
-          : "خطای ارتباط با سرور") || "خطا در شروع برخی از ربات‌ها",
+        (error instanceof Error ? error.message : "خطای ارتباط با سرور") || "خطا در شروع برخی از ربات‌ها",
       );
     } finally {
-      startLock.current = false;
+      actionLock.current = false;
       setIsStartingAll(false);
     }
   };
   const handleStartRobot = async (orderId: number) => {
-    if (startLock.current) return;
+    if (actionLock.current || isPending) return;
     if (!window.confirm("آیا از شروع ربات برای این سفارش مطمئن هستید؟")) {
       return;
     }
-    startLock.current = true;
+    actionLock.current = true;
     setStartingId(orderId);
     try {
       await startRobot(token, orderId);
@@ -124,14 +122,10 @@ export function OrdersDataTable({
     } catch (error) {
       console.error(error);
       alert(
-        (error instanceof Error
-          ? error instanceof Error
-            ? error.message
-            : "خطای ارتباط با سرور"
-          : "خطای ارتباط با سرور") || "خطا در شروع ربات",
+        (error instanceof Error ? error.message : "خطای ارتباط با سرور") || "خطا در شروع ربات",
       );
     } finally {
-      startLock.current = false;
+      actionLock.current = false;
       setStartingId(null);
     }
   };
@@ -151,15 +145,17 @@ export function OrdersDataTable({
       setIsFetchingOrder(null);
     }
   };
-  const buildPageUrl = (newPage: number) => {
-    const params = new URLSearchParams();
-    if (currentTab !== "all") params.set("tab", currentTab);
-    if (currentSearch) params.set("search", currentSearch);
-    if (currentDate) params.set("date", currentDate);
-    params.set("page", newPage.toString());
+  const buildPageUrl = (page: number) => {
+    const params = orderSearchParams({
+      tab: currentTab,
+      search: currentSearch,
+      date: currentDate,
+      page,
+    });
     return `?${params.toString()}`;
   };
   const handleDelete = async (orderId: number) => {
+    if (actionLock.current || isPending) return;
     if (
       !window.confirm(
         "آیا از حذف این سفارش مطمئن هستید؟ این عمل قابل بازگشت نیست.",
@@ -167,20 +163,26 @@ export function OrdersDataTable({
     ) {
       return;
     }
+    actionLock.current = true;
     setDeletingId(orderId);
     try {
       const res = await deleteOrder(orderId, token);
 
       if (!res.ok) {
-        throw new Error("خطا در حذف سفارش");
+        const result = await res.json().catch(() => null);
+        throw new Error(res.status === 409 && typeof result?.detail === "string"
+          ? result.detail
+          : "خطا در حذف سفارش");
       }
       startTransition(() => {
         router.refresh();
       });
     } catch (error) {
       console.error(error);
-      alert("مشکلی در حذف سفارش پیش آمد.");
+      alert(error instanceof Error ? error.message : "مشکلی در حذف سفارش پیش آمد.");
+      startTransition(() => router.refresh());
     } finally {
+      actionLock.current = false;
       setDeletingId(null);
     }
   };
@@ -189,7 +191,7 @@ export function OrdersDataTable({
       <div className="mb-4 flex items-center gap-2">
         <button
           onClick={handleStartAll}
-          disabled={isStartingAll || startingId !== null || isPending}
+          disabled={busy || !reservations.some((r) => r.status === "waiting_start")}
           className="flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20 disabled:opacity-50 disabled:cursor-not-allowed border border-emerald-500/20"
         >
           {isStartingAll ? (
@@ -254,7 +256,7 @@ export function OrdersDataTable({
                   <td className="px-4 py-4">
                     <button
                       onClick={() => handleDelete(r.id)}
-                      disabled={deletingId !== null || isPending || !canDelete(r.status)}
+                      disabled={busy || !canDelete(r.status)}
                       className="flex items-center gap-1 text-xs text-rose-500 hover:text-rose-400 disabled:opacity-50 transition"
                       title={canDelete(r.status) ? "حذف سفارش" : "ابتدا وضعیت رزرو را بررسی کنید"}
                     >
@@ -271,7 +273,7 @@ export function OrdersDataTable({
                       type="button"
                       onClick={() => handleEditClick(r.id)}
                       disabled={
-                        isFetchingOrder === r.id || r.status !== "waiting_start"
+                        busy || isFetchingOrder !== null || r.status !== "waiting_start"
                       }
                       className="text-amber-400 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
                       title={
@@ -293,10 +295,7 @@ export function OrdersDataTable({
                     <button
                       onClick={() => handleStartRobot(r.id)}
                       disabled={
-                        isStartingAll ||
-                        startingId !== null ||
-                        isPending ||
-                        r.status !== "waiting_start"
+                        busy || r.status !== "waiting_start"
                       }
                       className="flex items-center gap-1 text-xs text-emerald-500 hover:text-emerald-400 disabled:opacity-50 transition"
                       title="شروع ربات"

@@ -53,7 +53,7 @@ export default async function AdminOrdersPage({
       <OrdersDataTable
         reservations={data.items}
         total={data.total}
-        page={currentPage}
+        page={data.page}
         pageSize={data.page_size}
         currentSearch={currentSearch}
         currentDate={currentDate}
