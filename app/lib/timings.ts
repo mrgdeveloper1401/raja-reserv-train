@@ -7,6 +7,7 @@ export const stages = {
   search_gate_ms: "انتظار برای نوبت جست‌وجو",
   browser_result_ms: "خواندن اولین پاسخ صفحه",
   search_response_ms: "دریافت موجودی",
+  search_empty_ms: "نتیجهٔ خالی و پایش مجدد",
   filter_ms: "بررسی شرایط سفر",
   reservation_reload_ms: "بارگذاری مجدد",
   button_not_ready_ms: "انتظار برای دکمه",
