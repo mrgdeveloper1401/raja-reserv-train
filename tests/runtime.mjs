@@ -136,6 +136,15 @@ test('timings export excludes raw session data and unknown fields', () => {
     });
 });
 
+test('return selection, recovery and manual review survive report export', () => {
+    const { parseTiming, exportTimings, stages } = load("app/lib/timings.ts");
+    const events = ["search_retry", "return_unavailable", "return_selection", "return_button_click_ms",
+        "return_confirm_click_ms", "review_window_open", "review_window_closed"];
+    const rows = events.map(stage => parseTiming(`stage=${stage} elapsed_ms=21.4`));
+    assert.deepEqual(JSON.parse(exportTimings(rows)).timings.map(row => row.stage), events);
+    for (const stage of events) assert.ok(stages[stage]);
+});
+
 test('empty result and its delay remain distinct in exported reports', () => {
     const { parseTiming, exportTimings } = load("app/lib/timings.ts");
     const rows = ["search_empty", "search_empty_ms"].map(stage => ({stage, elapsed_ms: 10.1}));
