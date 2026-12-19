@@ -10,6 +10,8 @@ export const stages = {
   search_empty: "فهرست قطارها خالی است",
   search_empty_ms: "مدت انتظار پس از فهرست خالی",
   search_retry: "اختلال موقت، تلاش مجدد برای دریافت اطلاعات",
+  release_wait: "بررسی بعدی در ساعت اعلام‌شدهٔ آزاد شدن ظرفیت",
+  release_probe_ms: "فاصلهٔ ساعت اعلام‌شده تا اولین بررسی موجودی",
   return_unavailable: "قطار برگشت مطابق سفارش در فهرست نیست",
   return_selection: "بررسی قطارهای برگشت",
   return_button_click_ms: "انتخاب قطار برگشت",
